@@ -1,0 +1,71 @@
+import unittest
+
+from game.config import SHIP_MAX_SPEED
+from game.player import Ship, direction_from_keys
+
+FRAME = 1 / 60
+
+
+class TestDirectionFromKeys(unittest.TestCase):
+    def test_directions(self):
+        self.assertEqual(direction_from_keys(False, False), 0)
+        self.assertEqual(direction_from_keys(True, False), -1)
+        self.assertEqual(direction_from_keys(False, True), 1)
+        self.assertEqual(direction_from_keys(True, True), 0)
+
+
+class TestShip(unittest.TestCase):
+    def setUp(self):
+        self.ship = Ship(x=60, bounds_height=540)
+
+    def test_starts_centered_and_still(self):
+        self.assertAlmostEqual(self.ship.center[1], 270)
+        self.assertFalse(self.ship.is_moving)
+
+    def test_moves_up_and_down(self):
+        start = self.ship.y
+        self.ship.update(-1, FRAME)
+        self.assertLess(self.ship.y, start)
+        ship = Ship(bounds_height=540)
+        ship.update(1, FRAME)
+        self.assertGreater(ship.y, start)
+
+    def test_x_does_not_change(self):
+        for _ in range(30):
+            self.ship.update(1, FRAME)
+        self.assertEqual(self.ship.x, 60)
+
+    def test_speed_is_limited(self):
+        for _ in range(120):
+            self.ship.update(1, FRAME)
+            self.assertLessEqual(abs(self.ship.velocity), SHIP_MAX_SPEED)
+
+    def test_brakes_without_input(self):
+        for _ in range(10):
+            self.ship.update(1, FRAME)
+        self.assertTrue(self.ship.is_moving)
+        for _ in range(60):
+            self.ship.update(0, FRAME)
+        self.assertFalse(self.ship.is_moving)
+
+    def test_cannot_leave_top(self):
+        for _ in range(300):
+            self.ship.update(-1, FRAME)
+        self.assertEqual(self.ship.y, 0)
+        self.assertEqual(self.ship.velocity, 0)
+
+    def test_cannot_leave_bottom(self):
+        for _ in range(300):
+            self.ship.update(1, FRAME)
+        self.assertEqual(self.ship.y, 540 - self.ship.height)
+
+    def test_points_inside_rect_and_nose_right(self):
+        x, y, w, h = self.ship.rect
+        points = self.ship.points()
+        for px, py in points:
+            self.assertTrue(x <= px <= x + w and y <= py <= y + h)
+        self.assertEqual(max(points)[0], x + w)
+
+
+if __name__ == "__main__":
+    unittest.main()
