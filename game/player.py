@@ -10,6 +10,7 @@ from game.config import (
     SHIP_ACCELERATION,
     SHIP_FRICTION,
     SHIP_HEIGHT,
+    SHIP_INVULNERABILITY,
     SHIP_MAX_SPEED,
     SHIP_WIDTH,
     SHIP_X,
@@ -49,6 +50,24 @@ class Ship:
         self.y = float(y)
         #: Текущая вертикальная скорость (пикс./с), минус — вверх.
         self.velocity = 0.0
+        #: Сколько секунд ещё длится неуязвимость после удара.
+        self.invulnerable_time = 0.0
+
+    @property
+    def is_invulnerable(self) -> bool:
+        """``True``, пока корабль неуязвим после столкновения."""
+        return self.invulnerable_time > 0
+
+    def take_hit(self) -> bool:
+        """Обрабатывает удар астероида.
+
+        :return: ``True``, если удар засчитан; ``False``, если корабль
+            был неуязвим.
+        """
+        if self.is_invulnerable:
+            return False
+        self.invulnerable_time = SHIP_INVULNERABILITY
+        return True
 
     @property
     def rect(self) -> tuple:
@@ -71,6 +90,8 @@ class Ship:
         :param direction: направление: ``-1`` вверх, ``1`` вниз, ``0`` нет ввода.
         :param dt: время кадра в секундах.
         """
+        if self.invulnerable_time > 0:
+            self.invulnerable_time = max(0.0, self.invulnerable_time - dt)
         if direction:
             self.velocity += direction * SHIP_ACCELERATION * dt
         else:

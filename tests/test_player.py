@@ -66,6 +66,18 @@ class TestShip(unittest.TestCase):
             self.assertTrue(x <= px <= x + w and y <= py <= y + h)
         self.assertEqual(max(points)[0], x + w)
 
+    def test_take_hit_gives_invulnerability(self):
+        self.assertTrue(self.ship.take_hit())
+        self.assertTrue(self.ship.is_invulnerable)
+        self.assertFalse(self.ship.take_hit())
+
+    def test_invulnerability_wears_off(self):
+        self.ship.take_hit()
+        for _ in range(120):
+            self.ship.update(0, FRAME)
+        self.assertFalse(self.ship.is_invulnerable)
+        self.assertTrue(self.ship.take_hit())
+
 
 if __name__ == "__main__":
     unittest.main()

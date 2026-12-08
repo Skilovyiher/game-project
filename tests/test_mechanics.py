@@ -1,0 +1,54 @@
+import random
+import unittest
+
+from game.asteroid import Asteroid
+from game.mechanics import circle_intersects_rect, find_collision, ship_hitbox, ship_hits_asteroid
+from game.player import Ship
+
+
+class TestCircleIntersectsRect(unittest.TestCase):
+    RECT = (100, 100, 50, 30)
+
+    def test_center_inside(self):
+        self.assertTrue(circle_intersects_rect(120, 110, 5, self.RECT))
+
+    def test_touching_side(self):
+        self.assertTrue(circle_intersects_rect(95, 115, 6, self.RECT))
+
+    def test_far_away(self):
+        self.assertFalse(circle_intersects_rect(300, 300, 10, self.RECT))
+
+    def test_near_corner_but_not_touching(self):
+        # До угла (100, 100) расстояние ~14.1 > 10.
+        self.assertFalse(circle_intersects_rect(90, 90, 10, self.RECT))
+
+
+class TestShipCollisions(unittest.TestCase):
+    def setUp(self):
+        self.ship = Ship(x=60, y=250, bounds_height=540)
+
+    def asteroid_at(self, x, y, size="small"):
+        return Asteroid(x=x, y=y, size=size, speed=100, rng=random.Random(0))
+
+    def test_hitbox_is_smaller_and_inside(self):
+        x, y, w, h = self.ship.rect
+        hx, hy, hw, hh = ship_hitbox(self.ship)
+        self.assertLess(hw, w)
+        self.assertTrue(x < hx and y < hy and hx + hw < x + w and hy + hh < y + h)
+
+    def test_asteroid_on_ship_hits(self):
+        cx, cy = self.ship.center
+        self.assertTrue(ship_hits_asteroid(self.ship, self.asteroid_at(cx, cy)))
+
+    def test_distant_asteroid_misses(self):
+        self.assertFalse(ship_hits_asteroid(self.ship, self.asteroid_at(600, 100)))
+
+    def test_find_collision(self):
+        far = self.asteroid_at(800, 100)
+        near = self.asteroid_at(*self.ship.center)
+        self.assertIs(find_collision(self.ship, [far, near]), near)
+        self.assertIsNone(find_collision(self.ship, [far]))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -10,6 +10,9 @@ try:
 except ImportError:  # pragma: no cover
     pygame = None
 
+import random
+
+from game.asteroid import Asteroid
 from game.config import GameConfig
 
 
@@ -17,7 +20,7 @@ from game.config import GameConfig
 class TestGame(unittest.TestCase):
     def setUp(self):
         from game.game import Game
-        self.game = Game(GameConfig(player="Tester"))
+        self.game = Game(GameConfig(player="Tester", lives=2), random.Random(1))
 
     def tearDown(self):
         pygame.quit()
@@ -46,6 +49,41 @@ class TestGame(unittest.TestCase):
         cx, cy = self.game.ship.center
         color = self.game.screen.get_at((int(cx), int(cy)))
         self.assertNotEqual(tuple(color)[:3], (8, 6, 24))
+
+    def put_asteroid_on_ship(self):
+        cx, cy = self.game.ship.center
+        asteroid = Asteroid(cx, cy, "small", 100, rng=random.Random(0))
+        self.game.asteroids.append(asteroid)
+        return asteroid
+
+    def test_asteroids_appear_over_time(self):
+        self.game.update(self.game.config.spawn_interval / 1000, direction=0)
+        self.assertEqual(len(self.game.asteroids), 1)
+
+    def test_off_screen_asteroids_removed(self):
+        self.game.asteroids.append(Asteroid(-100, 100, "small", 100))
+        self.game.update(1 / 60, direction=0)
+        self.assertEqual(self.game.asteroids, [])
+
+    def test_collision_takes_life_and_removes_asteroid(self):
+        asteroid = self.put_asteroid_on_ship()
+        self.game.update(1 / 60, direction=0)
+        self.assertEqual(self.game.lives, 1)
+        self.assertNotIn(asteroid, self.game.asteroids)
+
+    def test_no_second_hit_while_invulnerable(self):
+        self.put_asteroid_on_ship()
+        self.game.update(1 / 60, direction=0)
+        self.put_asteroid_on_ship()
+        self.game.update(1 / 60, direction=0)
+        self.assertEqual(self.game.lives, 1)
+
+    def test_last_life_ends_game(self):
+        self.game.lives = 1
+        self.put_asteroid_on_ship()
+        self.game.update(1 / 60, direction=0)
+        self.assertTrue(self.game.game_over)
+        self.assertFalse(self.game.running)
 
 
 if __name__ == "__main__":

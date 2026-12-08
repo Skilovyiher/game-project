@@ -21,6 +21,8 @@ COLOR_SHIP = (0, 240, 255)
 COLOR_SHIP_CORE = (255, 255, 255)
 COLOR_FLAME = (255, 90, 200)
 COLOR_TEXT = (200, 200, 255)
+COLOR_ASTEROID = (255, 150, 60)
+COLOR_ASTEROID_FILL = (40, 22, 30)
 
 #: Параметры корабля игрока.
 SHIP_WIDTH = 48
@@ -33,14 +35,30 @@ SHIP_MAX_SPEED = 420.0
 #: Торможение, когда клавиши не нажаты (пикс./с²).
 SHIP_FRICTION = 1800.0
 
+#: Сколько секунд корабль неуязвим после столкновения.
+SHIP_INVULNERABILITY = 1.5
+#: Доля размера корабля, которая считается при столкновении
+#: (хитбокс чуть меньше картинки, чтобы игра была честнее).
+SHIP_HITBOX_SCALE = 0.7
+
+#: Размеры астероидов: радиус в пикселях и множитель скорости
+#: (маленькие летят быстрее).
+ASTEROID_SIZES = {
+    "large": {"radius": 40, "speed_factor": 0.8},
+    "medium": {"radius": 26, "speed_factor": 1.0},
+    "small": {"radius": 16, "speed_factor": 1.3},
+}
+#: Максимальная вертикальная скорость дрейфа астероида (пикс./с).
+ASTEROID_MAX_DRIFT = 40.0
+
 #: Параметры уровней сложности:
 #: ``spawn_interval`` — пауза между появлением астероидов (мс),
-#: ``asteroid_speed`` — базовая скорость астероидов (пикс./кадр),
+#: ``asteroid_speed`` — базовая скорость астероидов (пикс./с),
 #: ``score_multiplier`` — множитель очков.
 DIFFICULTIES = {
-    "easy": {"spawn_interval": 1400, "asteroid_speed": 3.0, "score_multiplier": 1.0},
-    "normal": {"spawn_interval": 1000, "asteroid_speed": 4.0, "score_multiplier": 1.5},
-    "hard": {"spawn_interval": 650, "asteroid_speed": 5.5, "score_multiplier": 2.0},
+    "easy": {"spawn_interval": 1400, "asteroid_speed": 180.0, "score_multiplier": 1.0},
+    "normal": {"spawn_interval": 1000, "asteroid_speed": 240.0, "score_multiplier": 1.5},
+    "hard": {"spawn_interval": 650, "asteroid_speed": 330.0, "score_multiplier": 2.0},
 }
 
 #: Сложность по умолчанию.

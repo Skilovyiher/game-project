@@ -4,7 +4,10 @@ import random
 
 import pygame
 
+from game.asteroid import AsteroidSpawner
 from game.config import (
+    COLOR_ASTEROID,
+    COLOR_ASTEROID_FILL,
     COLOR_BACKGROUND,
     COLOR_FLAME,
     COLOR_SHIP,
@@ -16,6 +19,7 @@ from game.config import (
     TITLE,
     GameConfig,
 )
+from game.mechanics import find_collision
 from game.player import Ship, direction_from_keys
 
 
@@ -23,9 +27,10 @@ class Game:
     """Игровая сессия Star Drift.
 
     :param config: параметры сессии из командной строки.
+    :param rng: генератор случайных чисел для астероидов.
     """
 
-    def __init__(self, config: GameConfig):
+    def __init__(self, config: GameConfig, rng: random.Random = None):
         pygame.init()
         self.config = config
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
@@ -33,7 +38,13 @@ class Game:
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 28)
         self.ship = Ship(bounds_height=SCREEN_HEIGHT)
+        self.spawner = AsteroidSpawner(config, rng)
+        self.asteroids = []
+        self.lives = config.lives
+        #: Сколько секунд длится текущая игра.
+        self.elapsed = 0.0
         self.running = True
+        self.game_over = False
 
     # --- ввод -------------------------------------------------------------
 
@@ -62,14 +73,39 @@ class Game:
         :param direction: направление корабля; если ``None``, читается
             с клавиатуры.
         """
+        if self.game_over:
+            return
         if direction is None:
             direction = self.read_direction()
+        self.elapsed += dt
         self.ship.update(direction, dt)
+        self.update_asteroids(dt)
+        self.check_collisions()
+
+    def update_asteroids(self, dt: float) -> None:
+        """Создаёт новые астероиды, двигает их и убирает улетевшие."""
+        self.asteroids.extend(self.spawner.update(dt))
+        for asteroid in self.asteroids:
+            asteroid.update(dt)
+        self.asteroids = [a for a in self.asteroids if not a.is_off_screen]
+
+    def check_collisions(self) -> None:
+        """Отнимает жизнь, если астероид задел корабль."""
+        asteroid = find_collision(self.ship, self.asteroids)
+        if asteroid is None or not self.ship.take_hit():
+            return
+        self.asteroids.remove(asteroid)
+        self.lives -= 1
+        if self.lives <= 0:
+            self.game_over = True
+            self.running = False
 
     # --- отрисовка --------------------------------------------------------
 
     def draw_ship(self) -> None:
-        """Рисует корабль и пламя двигателя."""
+        """Рисует корабль и пламя двигателя (мигает, пока неуязвим)."""
+        if self.ship.is_invulnerable and int(self.ship.invulnerable_time * 10) % 2:
+            return
         x, y, w, h = self.ship.rect
         if self.ship.is_moving:
             flame = random.uniform(10, 18)
@@ -81,15 +117,28 @@ class Game:
         pygame.draw.polygon(self.screen, COLOR_SHIP, self.ship.points())
         pygame.draw.polygon(self.screen, COLOR_SHIP_CORE, self.ship.points(), 2)
 
+    def draw_asteroids(self) -> None:
+        """Рисует все астероиды."""
+        for asteroid in self.asteroids:
+            points = asteroid.points()
+            pygame.draw.polygon(self.screen, COLOR_ASTEROID_FILL, points)
+            pygame.draw.polygon(self.screen, COLOR_ASTEROID, points, 2)
+
     def draw_hud(self) -> None:
-        """Выводит имя игрока и сложность."""
+        """Выводит имя игрока, сложность и оставшиеся жизни."""
         text = f"{self.config.player}  |  {self.config.difficulty.upper()}"
         surface = self.font.render(text, True, COLOR_TEXT)
         self.screen.blit(surface, (16, 12))
+        # Жизни — маленькие кораблики в правом верхнем углу.
+        for i in range(self.lives):
+            x = SCREEN_WIDTH - 30 - i * 26
+            pygame.draw.polygon(self.screen, COLOR_SHIP,
+                                [(x + 18, 22), (x, 12), (x + 4, 22), (x, 32)])
 
     def draw(self) -> None:
         """Рисует кадр целиком."""
         self.screen.fill(COLOR_BACKGROUND)
+        self.draw_asteroids()
         self.draw_ship()
         self.draw_hud()
         pygame.display.flip()
@@ -97,7 +146,7 @@ class Game:
     # --- цикл -------------------------------------------------------------
 
     def run(self) -> None:
-        """Запускает игровой цикл до закрытия окна."""
+        """Запускает игровой цикл до закрытия окна или конца жизней."""
         while self.running:
             dt = self.clock.tick(FPS) / 1000
             self.handle_events()
