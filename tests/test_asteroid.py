@@ -85,6 +85,22 @@ class TestAsteroidSpawner(unittest.TestCase):
         b = AsteroidSpawner(self.config, random.Random(5)).make_asteroid()
         self.assertEqual((a.size, a.y, a.speed), (b.size, b.y, b.speed))
 
+class TestSplit(unittest.TestCase):
+    def test_large_splits_into_two_medium(self):
+        asteroid = Asteroid(500, 270, "large", 200, rng=random.Random(2))
+        pieces = asteroid.split(random.Random(2))
+        self.assertEqual([p.size for p in pieces], ["medium", "medium"])
+
+    def test_pieces_fly_apart_and_faster(self):
+        asteroid = Asteroid(500, 270, "medium", 200, rng=random.Random(2))
+        top, bottom = asteroid.split(random.Random(2))
+        self.assertLess(top.drift, 0)
+        self.assertGreater(bottom.drift, 0)
+        self.assertGreater(top.speed, asteroid.speed)
+
+    def test_small_does_not_split(self):
+        self.assertEqual(Asteroid(500, 270, "small", 200).split(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

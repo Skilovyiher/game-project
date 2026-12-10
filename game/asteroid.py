@@ -10,6 +10,7 @@ import random
 from game.config import (
     ASTEROID_MAX_DRIFT,
     ASTEROID_SIZES,
+    ASTEROID_SPLITS_INTO,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
     GameConfig,
@@ -59,6 +60,32 @@ class Asteroid:
             self.drift = -self.drift
         elif self.y + self.radius > SCREEN_HEIGHT and self.drift > 0:
             self.drift = -self.drift
+
+    def split(self, rng: random.Random = None) -> list:
+        """Раскалывает астероид на два меньших.
+
+        Осколки разлетаются вверх и вниз и летят чуть быстрее.
+
+        :param rng: генератор случайных чисел.
+        :return: список из двух астероидов или пустой список,
+            если астероид уже маленький.
+        """
+        smaller = ASTEROID_SPLITS_INTO[self.size]
+        if smaller is None:
+            return []
+        rng = rng or random.Random()
+        offset = ASTEROID_SIZES[smaller]["radius"] / 2
+        pieces = []
+        for sign in (-1, 1):
+            pieces.append(Asteroid(
+                x=self.x,
+                y=self.y + sign * offset,
+                size=smaller,
+                speed=self.speed * 1.1,
+                drift=self.drift + sign * rng.uniform(40, 80),
+                rng=rng,
+            ))
+        return pieces
 
     @property
     def is_off_screen(self) -> bool:

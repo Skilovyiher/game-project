@@ -23,6 +23,7 @@ COLOR_FLAME = (255, 90, 200)
 COLOR_TEXT = (200, 200, 255)
 COLOR_ASTEROID = (255, 150, 60)
 COLOR_ASTEROID_FILL = (40, 22, 30)
+COLOR_BULLET = (255, 255, 120)
 
 #: Параметры корабля игрока.
 SHIP_WIDTH = 48
@@ -41,6 +42,12 @@ SHIP_INVULNERABILITY = 1.5
 #: (хитбокс чуть меньше картинки, чтобы игра была честнее).
 SHIP_HITBOX_SCALE = 0.7
 
+#: Пауза между выстрелами (с).
+SHOOT_COOLDOWN = 0.22
+#: Скорость пули (пикс./с) и её радиус.
+BULLET_SPEED = 720.0
+BULLET_RADIUS = 3
+
 #: Размеры астероидов: радиус в пикселях и множитель скорости
 #: (маленькие летят быстрее).
 ASTEROID_SIZES = {
@@ -48,6 +55,12 @@ ASTEROID_SIZES = {
     "medium": {"radius": 26, "speed_factor": 1.0},
     "small": {"radius": 16, "speed_factor": 1.3},
 }
+#: На какие астероиды раскалывается сбитый астероид
+#: (``None`` — маленький просто разрушается).
+ASTEROID_SPLITS_INTO = {"large": "medium", "medium": "small", "small": None}
+#: Очки за сбитый астероид (до умножения на множитель сложности).
+#: Маленькие труднее попасть, поэтому они дороже.
+ASTEROID_POINTS = {"large": 20, "medium": 50, "small": 100}
 #: Максимальная вертикальная скорость дрейфа астероида (пикс./с).
 ASTEROID_MAX_DRIFT = 40.0
 

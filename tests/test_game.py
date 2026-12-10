@@ -85,6 +85,22 @@ class TestGame(unittest.TestCase):
         self.assertTrue(self.game.game_over)
         self.assertFalse(self.game.running)
 
+    def test_fire_creates_bullet(self):
+        self.game.update(1 / 60, direction=0, fire=True)
+        self.assertEqual(len(self.game.bullets), 1)
+
+    def test_hit_gives_points_and_splits(self):
+        cx, cy = self.game.ship.center
+        target = Asteroid(cx + 200, cy, "large", 1, rng=random.Random(0))
+        self.game.asteroids.append(target)
+        for _ in range(30):
+            self.game.update(1 / 60, direction=0, fire=True)
+            if self.game.score:
+                break
+        self.assertEqual(self.game.score, 30)  # 20 очков * 1.5 (normal)
+        self.assertEqual(self.game.destroyed, 1)
+        self.assertEqual(sorted(a.size for a in self.game.asteroids)[:2], ["medium", "medium"])
+
 
 if __name__ == "__main__":
     unittest.main()

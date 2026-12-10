@@ -9,6 +9,7 @@ from game.config import (
     COLOR_ASTEROID,
     COLOR_ASTEROID_FILL,
     COLOR_BACKGROUND,
+    COLOR_BULLET,
     COLOR_FLAME,
     COLOR_SHIP,
     COLOR_SHIP_CORE,
@@ -19,7 +20,7 @@ from game.config import (
     TITLE,
     GameConfig,
 )
-from game.mechanics import find_collision
+from game.mechanics import bullet_hits_asteroid, find_collision, points_for
 from game.player import Ship, direction_from_keys
 
 
@@ -38,9 +39,14 @@ class Game:
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 28)
         self.ship = Ship(bounds_height=SCREEN_HEIGHT)
-        self.spawner = AsteroidSpawner(config, rng)
+        self.rng = rng or random.Random()
+        self.spawner = AsteroidSpawner(config, self.rng)
         self.asteroids = []
+        self.bullets = []
         self.lives = config.lives
+        self.score = 0
+        #: Сколько астероидов сбито за игру.
+        self.destroyed = 0
         #: Сколько секунд длится текущая игра.
         self.elapsed = 0.0
         self.running = True
@@ -64,23 +70,59 @@ class Game:
         down = keys[pygame.K_DOWN] or keys[pygame.K_s]
         return direction_from_keys(up, down)
 
+    @staticmethod
+    def read_fire() -> bool:
+        """Зажат ли пробел (стрельба)."""
+        return bool(pygame.key.get_pressed()[pygame.K_SPACE])
+
     # --- логика -----------------------------------------------------------
 
-    def update(self, dt: float, direction: int = None) -> None:
+    def update(self, dt: float, direction: int = None, fire: bool = None) -> None:
         """Обновляет состояние игры за один кадр.
 
         :param dt: время кадра в секундах.
         :param direction: направление корабля; если ``None``, читается
             с клавиатуры.
+        :param fire: стрелять ли; если ``None``, читается с клавиатуры.
         """
         if self.game_over:
             return
         if direction is None:
             direction = self.read_direction()
+        if fire is None:
+            fire = self.read_fire()
         self.elapsed += dt
         self.ship.update(direction, dt)
+        if fire:
+            bullet = self.ship.shoot()
+            if bullet is not None:
+                self.bullets.append(bullet)
+        self.update_bullets(dt)
         self.update_asteroids(dt)
+        self.check_hits()
         self.check_collisions()
+
+    def update_bullets(self, dt: float) -> None:
+        """Двигает пули и убирает улетевшие за экран."""
+        for bullet in self.bullets:
+            bullet.update(dt)
+        self.bullets = [b for b in self.bullets if not b.is_off_screen]
+
+    def check_hits(self) -> None:
+        """Проверяет попадания пуль: начисляет очки и раскалывает астероиды."""
+        for bullet in list(self.bullets):
+            for asteroid in self.asteroids:
+                if bullet_hits_asteroid(bullet, asteroid):
+                    self.bullets.remove(bullet)
+                    self.destroy_asteroid(asteroid)
+                    break
+
+    def destroy_asteroid(self, asteroid) -> None:
+        """Сбивает астероид: очки, осколки, счётчик."""
+        self.asteroids.remove(asteroid)
+        self.asteroids.extend(asteroid.split(self.rng))
+        self.score += points_for(asteroid.size, self.config.score_multiplier)
+        self.destroyed += 1
 
     def update_asteroids(self, dt: float) -> None:
         """Создаёт новые астероиды, двигает их и убирает улетевшие."""
@@ -124,9 +166,16 @@ class Game:
             pygame.draw.polygon(self.screen, COLOR_ASTEROID_FILL, points)
             pygame.draw.polygon(self.screen, COLOR_ASTEROID, points, 2)
 
+    def draw_bullets(self) -> None:
+        """Рисует пули."""
+        for bullet in self.bullets:
+            pygame.draw.circle(self.screen, COLOR_BULLET,
+                               (int(bullet.x), int(bullet.y)), bullet.radius)
+
     def draw_hud(self) -> None:
-        """Выводит имя игрока, сложность и оставшиеся жизни."""
-        text = f"{self.config.player}  |  {self.config.difficulty.upper()}"
+        """Выводит имя игрока, сложность, очки и оставшиеся жизни."""
+        text = (f"{self.config.player}  |  {self.config.difficulty.upper()}"
+                f"  |  SCORE {self.score}")
         surface = self.font.render(text, True, COLOR_TEXT)
         self.screen.blit(surface, (16, 12))
         # Жизни — маленькие кораблики в правом верхнем углу.
@@ -139,6 +188,7 @@ class Game:
         """Рисует кадр целиком."""
         self.screen.fill(COLOR_BACKGROUND)
         self.draw_asteroids()
+        self.draw_bullets()
         self.draw_ship()
         self.draw_hud()
         pygame.display.flip()

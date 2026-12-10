@@ -1,6 +1,13 @@
-"""Игровые механики: проверка столкновений."""
+"""Игровые механики: столкновения и подсчёт очков."""
 
-from game.config import SHIP_HITBOX_SCALE
+from game.config import ASTEROID_POINTS, SHIP_HITBOX_SCALE
+
+
+def circles_collide(x1: float, y1: float, r1: float,
+                    x2: float, y2: float, r2: float) -> bool:
+    """Пересекаются ли два круга."""
+    dx, dy = x1 - x2, y1 - y2
+    return dx * dx + dy * dy < (r1 + r2) ** 2
 
 
 def circle_intersects_rect(cx: float, cy: float, radius: float, rect: tuple) -> bool:
@@ -40,3 +47,18 @@ def find_collision(ship, asteroids):
         if ship_hits_asteroid(ship, asteroid):
             return asteroid
     return None
+
+
+def bullet_hits_asteroid(bullet, asteroid) -> bool:
+    """Попала ли пуля в астероид."""
+    return circles_collide(bullet.x, bullet.y, bullet.radius,
+                           asteroid.x, asteroid.y, asteroid.radius)
+
+
+def points_for(size: str, multiplier: float) -> int:
+    """Сколько очков дают за сбитый астероид.
+
+    :param size: размер астероида.
+    :param multiplier: множитель очков текущей сложности.
+    """
+    return int(round(ASTEROID_POINTS[size] * multiplier))

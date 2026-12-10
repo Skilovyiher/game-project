@@ -78,6 +78,19 @@ class TestShip(unittest.TestCase):
         self.assertFalse(self.ship.is_invulnerable)
         self.assertTrue(self.ship.take_hit())
 
+    def test_shoot_from_nose(self):
+        bullet = self.ship.shoot()
+        self.assertIsNotNone(bullet)
+        self.assertEqual(bullet.x, self.ship.x + self.ship.width)
+        self.assertAlmostEqual(bullet.y, self.ship.center[1])
+
+    def test_shoot_has_cooldown(self):
+        self.assertIsNotNone(self.ship.shoot())
+        self.assertIsNone(self.ship.shoot())
+        for _ in range(30):
+            self.ship.update(0, FRAME)
+        self.assertIsNotNone(self.ship.shoot())
+
 
 if __name__ == "__main__":
     unittest.main()

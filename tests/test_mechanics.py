@@ -2,7 +2,16 @@ import random
 import unittest
 
 from game.asteroid import Asteroid
-from game.mechanics import circle_intersects_rect, find_collision, ship_hitbox, ship_hits_asteroid
+from game.bullet import Bullet
+from game.mechanics import (
+    bullet_hits_asteroid,
+    circle_intersects_rect,
+    circles_collide,
+    find_collision,
+    points_for,
+    ship_hitbox,
+    ship_hits_asteroid,
+)
 from game.player import Ship
 
 
@@ -48,6 +57,21 @@ class TestShipCollisions(unittest.TestCase):
         near = self.asteroid_at(*self.ship.center)
         self.assertIs(find_collision(self.ship, [far, near]), near)
         self.assertIsNone(find_collision(self.ship, [far]))
+
+class TestBulletsAndPoints(unittest.TestCase):
+    def test_circles_collide(self):
+        self.assertTrue(circles_collide(0, 0, 5, 8, 0, 5))
+        self.assertFalse(circles_collide(0, 0, 5, 11, 0, 5))
+
+    def test_bullet_hits_asteroid(self):
+        asteroid = Asteroid(300, 200, "medium", 100, rng=random.Random(0))
+        self.assertTrue(bullet_hits_asteroid(Bullet(280, 200), asteroid))
+        self.assertFalse(bullet_hits_asteroid(Bullet(200, 200), asteroid))
+
+    def test_points(self):
+        self.assertEqual(points_for("large", 1.0), 20)
+        self.assertEqual(points_for("small", 1.5), 150)
+        self.assertGreater(points_for("small", 1.0), points_for("large", 1.0))
 
 
 if __name__ == "__main__":

@@ -5,8 +5,10 @@
 легко проверять тестами.
 """
 
+from game.bullet import Bullet
 from game.config import (
     SCREEN_HEIGHT,
+    SHOOT_COOLDOWN,
     SHIP_ACCELERATION,
     SHIP_FRICTION,
     SHIP_HEIGHT,
@@ -52,6 +54,24 @@ class Ship:
         self.velocity = 0.0
         #: Сколько секунд ещё длится неуязвимость после удара.
         self.invulnerable_time = 0.0
+        #: Сколько секунд осталось до следующего выстрела.
+        self.shoot_cooldown = 0.0
+
+    @property
+    def can_shoot(self) -> bool:
+        """``True``, если оружие перезарядилось."""
+        return self.shoot_cooldown <= 0
+
+    def shoot(self):
+        """Стреляет из носа корабля.
+
+        :return: новая :class:`~game.bullet.Bullet` или ``None``,
+            если оружие ещё перезаряжается.
+        """
+        if not self.can_shoot:
+            return None
+        self.shoot_cooldown = SHOOT_COOLDOWN
+        return Bullet(self.x + self.width, self.y + self.height / 2)
 
     @property
     def is_invulnerable(self) -> bool:
@@ -92,6 +112,8 @@ class Ship:
         """
         if self.invulnerable_time > 0:
             self.invulnerable_time = max(0.0, self.invulnerable_time - dt)
+        if self.shoot_cooldown > 0:
+            self.shoot_cooldown = max(0.0, self.shoot_cooldown - dt)
         if direction:
             self.velocity += direction * SHIP_ACCELERATION * dt
         else:
