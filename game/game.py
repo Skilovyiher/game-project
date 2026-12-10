@@ -16,6 +16,7 @@ from game.config import (
     COLOR_SHIP_CORE,
     COLOR_TEXT,
     COLOR_TITLE,
+    FONT_NAMES,
     FPS,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
@@ -24,6 +25,7 @@ from game.config import (
 )
 from game.mechanics import bullet_hits_asteroid, find_collision, level_for_time, points_for
 from game.player import Ship, direction_from_keys
+from game.results import GameResult, best_score, load_results, save_result
 
 #: Состояния игры.
 PLAYING = "playing"
@@ -49,8 +51,8 @@ class Game:
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         pygame.display.set_caption(TITLE)
         self.clock = pygame.time.Clock()
-        self.font = pygame.font.Font(None, 28)
-        self.big_font = pygame.font.Font(None, 84)
+        self.font = pygame.font.SysFont(FONT_NAMES, 22)
+        self.big_font = pygame.font.SysFont(FONT_NAMES, 64, bold=True)
         self.running = True
         #: Номер попытки (игры) с момента запуска программы.
         self.attempt = 0
@@ -71,6 +73,10 @@ class Game:
         self.elapsed = 0.0
         self.level = 1
         self.state = PLAYING
+        #: Сохранён ли уже результат этой игры.
+        self.result_saved = False
+        #: Рекорд игрока (обновляется в конце игры).
+        self.best = 0
 
     @property
     def game_over(self) -> bool:
@@ -109,7 +115,12 @@ class Game:
             self.state = PLAYING
 
     def quit(self) -> None:
-        """Завершает игровой цикл."""
+        """Завершает игровой цикл.
+
+        Если игрок выходит посреди игры, результат тоже сохраняется.
+        """
+        if self.state != GAME_OVER and self.elapsed >= 1:
+            self.save_session()
         self.running = False
 
     @staticmethod
@@ -194,8 +205,40 @@ class Game:
             self.end_game()
 
     def end_game(self) -> None:
-        """Переводит игру в состояние «конец игры»."""
+        """Переводит игру в состояние «конец игры» и сохраняет результат."""
         self.state = GAME_OVER
+        self.save_session()
+
+    # --- результаты -------------------------------------------------------
+
+    def make_result(self) -> GameResult:
+        """Собирает результат текущей игры."""
+        return GameResult(
+            player=self.config.player,
+            difficulty=self.config.difficulty,
+            speed=self.config.speed,
+            score=self.score,
+            attempt=self.attempt,
+            lives=self.config.lives,
+            lives_left=max(0, self.lives),
+            level=self.level,
+            asteroids_destroyed=self.destroyed,
+            duration=self.elapsed,
+        )
+
+    def save_session(self) -> None:
+        """Сохраняет результат в JSON (один раз за игру) и обновляет рекорд."""
+        path = self.config.results_file
+        if not self.result_saved:
+            try:
+                save_result(path, self.make_result())
+                self.result_saved = True
+            except OSError as error:
+                print(f"Не удалось сохранить результат: {error}")
+        try:
+            self.best = best_score(load_results(path), self.config.player)
+        except OSError:
+            self.best = self.score
 
     # --- отрисовка --------------------------------------------------------
 
@@ -256,10 +299,14 @@ class Game:
 
     def game_over_lines(self) -> list:
         """Строки итогов на экране конца игры."""
-        return [
+        lines = [
             f"SCORE {self.score}   |   ASTEROIDS {self.destroyed}   |   LEVEL {self.level}",
+            f"BEST {self.best}",
             "R - play again     ESC - exit",
         ]
+        if self.score > 0 and self.score >= self.best:
+            lines.insert(1, "NEW RECORD!")
+        return lines
 
     def draw(self) -> None:
         """Рисует кадр целиком."""

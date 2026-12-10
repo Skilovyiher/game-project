@@ -4,7 +4,14 @@
 :class:`GameConfig`, в котором собраны параметры одной игровой сессии.
 """
 
+import os
 from dataclasses import dataclass
+
+#: Корневая папка проекта (где лежит main.py).
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+#: Файл результатов по умолчанию — results/results.json в корне проекта,
+#: из какой бы папки ни запускали игру.
+DEFAULT_RESULTS_FILE = os.path.join(PROJECT_ROOT, "results", "results.json")
 
 #: Ширина игрового окна в пикселях.
 SCREEN_WIDTH = 960
@@ -14,6 +21,8 @@ SCREEN_HEIGHT = 540
 FPS = 60
 #: Заголовок окна.
 TITLE = "Star Drift"
+#: Шрифты по порядку предпочтения (нужна поддержка кириллицы для имён).
+FONT_NAMES = "arial,segoeui,dejavusans,liberationsans"
 
 #: Цвета (неоновая палитра).
 COLOR_BACKGROUND = (8, 6, 24)
@@ -108,7 +117,7 @@ class GameConfig:
     difficulty: str = DEFAULT_DIFFICULTY
     speed: float = 1.0
     lives: int = 3
-    results_file: str = "results/results.json"
+    results_file: str = DEFAULT_RESULTS_FILE
 
     def __post_init__(self):
         self.player = self.player.strip()

@@ -11,19 +11,25 @@ except ImportError:  # pragma: no cover
     pygame = None
 
 import random
+import tempfile
 
 from game.asteroid import Asteroid
 from game.config import GameConfig
+from game.results import load_results
 
 
 @unittest.skipIf(pygame is None, "pygame не установлен")
 class TestGame(unittest.TestCase):
     def setUp(self):
         from game.game import Game
-        self.game = Game(GameConfig(player="Tester", lives=2), random.Random(1))
+        self.tmp = tempfile.TemporaryDirectory()
+        self.results = os.path.join(self.tmp.name, "results.json")
+        config = GameConfig(player="Tester", lives=2, results_file=self.results)
+        self.game = Game(config, random.Random(1))
 
     def tearDown(self):
         pygame.quit()
+        self.tmp.cleanup()
 
     def test_starts_running(self):
         self.assertTrue(self.game.running)
@@ -134,6 +140,32 @@ class TestGame(unittest.TestCase):
         self.game.toggle_pause()
         self.game.end_game()
         self.game.draw()
+
+    def test_game_over_saves_result_once(self):
+        self.game.score, self.game.elapsed = 120, 15
+        self.game.end_game()
+        self.game.quit()
+        records = load_results(self.results)
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["player"], "Tester")
+        self.assertEqual(records[0]["score"], 120)
+        self.assertEqual(self.game.best, 120)
+
+    def test_quit_mid_game_saves_result(self):
+        self.game.elapsed = 5
+        self.game.quit()
+        self.assertEqual(len(load_results(self.results)), 1)
+
+    def test_instant_quit_saves_nothing(self):
+        self.game.quit()
+        self.assertEqual(load_results(self.results), [])
+        self.assertFalse(self.game.running)
+
+    def test_each_attempt_saved(self):
+        self.game.end_game()
+        self.game.reset()
+        self.game.end_game()
+        self.assertEqual([r["attempt"] for r in load_results(self.results)], [1, 2])
 
 
 if __name__ == "__main__":

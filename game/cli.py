@@ -4,6 +4,7 @@ import argparse
 
 from game.config import (
     DEFAULT_DIFFICULTY,
+    DEFAULT_RESULTS_FILE,
     DIFFICULTIES,
     MAX_LIVES,
     MAX_SPEED,
@@ -70,8 +71,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-r",
         "--results",
-        default="results/results.json",
-        help="файл для сохранения результатов",
+        default=DEFAULT_RESULTS_FILE,
+        help="файл для сохранения результатов (по умолчанию results/results.json)",
     )
     return parser
 
