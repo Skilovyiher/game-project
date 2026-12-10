@@ -83,7 +83,7 @@ class TestGame(unittest.TestCase):
         self.put_asteroid_on_ship()
         self.game.update(1 / 60, direction=0)
         self.assertTrue(self.game.game_over)
-        self.assertFalse(self.game.running)
+        self.assertTrue(self.game.running)  # окно остаётся: экран Game Over
 
     def test_fire_creates_bullet(self):
         self.game.update(1 / 60, direction=0, fire=True)
@@ -100,6 +100,40 @@ class TestGame(unittest.TestCase):
         self.assertEqual(self.game.score, 30)  # 20 очков * 1.5 (normal)
         self.assertEqual(self.game.destroyed, 1)
         self.assertEqual(sorted(a.size for a in self.game.asteroids)[:2], ["medium", "medium"])
+
+    def test_pause_freezes_game(self):
+        self.game.handle_key(pygame.K_p)
+        self.assertTrue(self.game.paused)
+        y = self.game.ship.y
+        self.game.update(1.0, direction=1)
+        self.assertEqual(self.game.ship.y, y)
+        self.assertEqual(self.game.elapsed, 0)
+        self.game.handle_key(pygame.K_p)
+        self.assertFalse(self.game.paused)
+
+    def test_restart_after_game_over(self):
+        self.game.score, self.game.lives = 500, 0
+        self.game.end_game()
+        self.game.handle_key(pygame.K_r)
+        self.assertFalse(self.game.game_over)
+        self.assertEqual((self.game.score, self.game.lives, self.game.attempt), (0, 2, 2))
+
+    def test_restart_only_after_game_over(self):
+        self.game.score = 100
+        self.game.handle_key(pygame.K_r)
+        self.assertEqual(self.game.score, 100)
+
+    def test_level_grows_with_time(self):
+        self.game.update(31.0, direction=0)
+        self.assertEqual(self.game.level, 2)
+        self.assertEqual(self.game.spawner.level, 2)
+
+    def test_draw_pause_and_game_over_screens(self):
+        self.game.toggle_pause()
+        self.game.draw()
+        self.game.toggle_pause()
+        self.game.end_game()
+        self.game.draw()
 
 
 if __name__ == "__main__":

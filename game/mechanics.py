@@ -1,6 +1,13 @@
 """Игровые механики: столкновения и подсчёт очков."""
 
-from game.config import ASTEROID_POINTS, SHIP_HITBOX_SCALE
+from game.config import (
+    ASTEROID_POINTS,
+    LEVEL_DURATION,
+    LEVEL_SPAWN_BONUS,
+    LEVEL_SPEED_BONUS,
+    MAX_LEVEL,
+    SHIP_HITBOX_SCALE,
+)
 
 
 def circles_collide(x1: float, y1: float, r1: float,
@@ -62,3 +69,22 @@ def points_for(size: str, multiplier: float) -> int:
     :param multiplier: множитель очков текущей сложности.
     """
     return int(round(ASTEROID_POINTS[size] * multiplier))
+
+
+def level_for_time(elapsed: float) -> int:
+    """Уровень по времени игры: каждые :data:`LEVEL_DURATION` секунд +1.
+
+    :param elapsed: сколько секунд длится игра.
+    :return: уровень от 1 до :data:`MAX_LEVEL`.
+    """
+    return min(MAX_LEVEL, 1 + int(max(0.0, elapsed) // LEVEL_DURATION))
+
+
+def spawn_factor(level: int) -> float:
+    """Во сколько раз чаще появляются астероиды на этом уровне."""
+    return 1 + LEVEL_SPAWN_BONUS * (level - 1)
+
+
+def speed_factor(level: int) -> float:
+    """Во сколько раз быстрее летят астероиды на этом уровне."""
+    return 1 + LEVEL_SPEED_BONUS * (level - 1)

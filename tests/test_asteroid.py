@@ -101,6 +101,13 @@ class TestSplit(unittest.TestCase):
     def test_small_does_not_split(self):
         self.assertEqual(Asteroid(500, 270, "small", 200).split(), [])
 
+class TestSpawnerLevels(unittest.TestCase):
+    def test_higher_level_spawns_more_often(self):
+        spawner = AsteroidSpawner(GameConfig(), random.Random(1))
+        base = spawner.interval_ms
+        spawner.level = 5
+        self.assertLess(spawner.interval_ms, base)
+
 
 if __name__ == "__main__":
     unittest.main()

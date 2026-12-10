@@ -24,6 +24,8 @@ COLOR_TEXT = (200, 200, 255)
 COLOR_ASTEROID = (255, 150, 60)
 COLOR_ASTEROID_FILL = (40, 22, 30)
 COLOR_BULLET = (255, 255, 120)
+COLOR_TITLE = (255, 90, 200)
+COLOR_OVERLAY = (0, 0, 0, 160)
 
 #: Параметры корабля игрока.
 SHIP_WIDTH = 48
@@ -63,6 +65,15 @@ ASTEROID_SPLITS_INTO = {"large": "medium", "medium": "small", "small": None}
 ASTEROID_POINTS = {"large": 20, "medium": 50, "small": 100}
 #: Максимальная вертикальная скорость дрейфа астероида (пикс./с).
 ASTEROID_MAX_DRIFT = 40.0
+
+#: Через сколько секунд игры повышается уровень.
+LEVEL_DURATION = 30.0
+#: Максимальный уровень.
+MAX_LEVEL = 10
+#: Насколько с каждым уровнем чаще появляются астероиды (доля).
+LEVEL_SPAWN_BONUS = 0.12
+#: Насколько с каждым уровнем быстрее летят астероиды (доля).
+LEVEL_SPEED_BONUS = 0.06
 
 #: Параметры уровней сложности:
 #: ``spawn_interval`` — пауза между появлением астероидов (мс),

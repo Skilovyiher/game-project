@@ -15,6 +15,7 @@ from game.config import (
     SCREEN_WIDTH,
     GameConfig,
 )
+from game.mechanics import spawn_factor, speed_factor
 
 #: Сколько вершин у многоугольника астероида.
 ASTEROID_VERTICES = 10
@@ -114,11 +115,13 @@ class AsteroidSpawner:
         self.config = config
         self.rng = rng or random.Random()
         self._elapsed_ms = 0.0
+        #: Текущий уровень: чем выше, тем чаще и быстрее астероиды.
+        self.level = 1
 
     @property
-    def interval_ms(self) -> int:
-        """Пауза между астероидами (мс)."""
-        return self.config.spawn_interval
+    def interval_ms(self) -> float:
+        """Пауза между астероидами (мс) с учётом уровня."""
+        return self.config.spawn_interval / spawn_factor(self.level)
 
     def update(self, dt: float) -> list:
         """Отсчитывает время и возвращает новые астероиды (обычно 0 или 1).
@@ -137,7 +140,8 @@ class AsteroidSpawner:
         size = self.rng.choice(list(ASTEROID_SIZES))
         radius = ASTEROID_SIZES[size]["radius"]
         factor = ASTEROID_SIZES[size]["speed_factor"]
-        speed = self.config.asteroid_speed * factor * self.rng.uniform(0.85, 1.2)
+        speed = (self.config.asteroid_speed * factor * speed_factor(self.level)
+                 * self.rng.uniform(0.85, 1.2))
         return Asteroid(
             x=SCREEN_WIDTH + radius,
             y=self.rng.uniform(radius, SCREEN_HEIGHT - radius),

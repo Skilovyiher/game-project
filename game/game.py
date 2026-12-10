@@ -1,4 +1,4 @@
-"""Главный класс игры: окно pygame и игровой цикл."""
+"""Главный класс игры: окно pygame, состояния и игровой цикл."""
 
 import random
 
@@ -11,21 +11,32 @@ from game.config import (
     COLOR_BACKGROUND,
     COLOR_BULLET,
     COLOR_FLAME,
+    COLOR_OVERLAY,
     COLOR_SHIP,
     COLOR_SHIP_CORE,
     COLOR_TEXT,
+    COLOR_TITLE,
     FPS,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
     TITLE,
     GameConfig,
 )
-from game.mechanics import bullet_hits_asteroid, find_collision, points_for
+from game.mechanics import bullet_hits_asteroid, find_collision, level_for_time, points_for
 from game.player import Ship, direction_from_keys
+
+#: Состояния игры.
+PLAYING = "playing"
+PAUSED = "paused"
+GAME_OVER = "game_over"
 
 
 class Game:
     """Игровая сессия Star Drift.
+
+    Игра может находиться в одном из состояний: :data:`PLAYING`,
+    :data:`PAUSED` или :data:`GAME_OVER`. После конца игры её можно
+    начать заново клавишей R — это следующая попытка.
 
     :param config: параметры сессии из командной строки.
     :param rng: генератор случайных чисел для астероидов.
@@ -34,33 +45,72 @@ class Game:
     def __init__(self, config: GameConfig, rng: random.Random = None):
         pygame.init()
         self.config = config
+        self.rng = rng or random.Random()
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         pygame.display.set_caption(TITLE)
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 28)
+        self.big_font = pygame.font.Font(None, 84)
+        self.running = True
+        #: Номер попытки (игры) с момента запуска программы.
+        self.attempt = 0
+        self.reset()
+
+    def reset(self) -> None:
+        """Начинает новую игру (новую попытку)."""
+        self.attempt += 1
         self.ship = Ship(bounds_height=SCREEN_HEIGHT)
-        self.rng = rng or random.Random()
-        self.spawner = AsteroidSpawner(config, self.rng)
+        self.spawner = AsteroidSpawner(self.config, self.rng)
         self.asteroids = []
         self.bullets = []
-        self.lives = config.lives
+        self.lives = self.config.lives
         self.score = 0
         #: Сколько астероидов сбито за игру.
         self.destroyed = 0
-        #: Сколько секунд длится текущая игра.
+        #: Сколько секунд длится текущая игра (без пауз).
         self.elapsed = 0.0
-        self.running = True
-        self.game_over = False
+        self.level = 1
+        self.state = PLAYING
+
+    @property
+    def game_over(self) -> bool:
+        """``True``, если игра закончилась (жизни кончились)."""
+        return self.state == GAME_OVER
+
+    @property
+    def paused(self) -> bool:
+        """``True``, если игра на паузе."""
+        return self.state == PAUSED
 
     # --- ввод -------------------------------------------------------------
 
     def handle_events(self) -> None:
-        """Обрабатывает закрытие окна и клавишу Esc."""
+        """Обрабатывает клавиши: Esc — выход, P — пауза, R — новая игра."""
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                self.running = False
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                self.running = False
+                self.quit()
+            elif event.type == pygame.KEYDOWN:
+                self.handle_key(event.key)
+
+    def handle_key(self, key: int) -> None:
+        """Реагирует на нажатие одной клавиши."""
+        if key == pygame.K_ESCAPE:
+            self.quit()
+        elif key == pygame.K_p:
+            self.toggle_pause()
+        elif key == pygame.K_r and self.game_over:
+            self.reset()
+
+    def toggle_pause(self) -> None:
+        """Ставит игру на паузу или снимает с неё."""
+        if self.state == PLAYING:
+            self.state = PAUSED
+        elif self.state == PAUSED:
+            self.state = PLAYING
+
+    def quit(self) -> None:
+        """Завершает игровой цикл."""
+        self.running = False
 
     @staticmethod
     def read_direction() -> int:
@@ -85,13 +135,15 @@ class Game:
             с клавиатуры.
         :param fire: стрелять ли; если ``None``, читается с клавиатуры.
         """
-        if self.game_over:
+        if self.state != PLAYING:
             return
         if direction is None:
             direction = self.read_direction()
         if fire is None:
             fire = self.read_fire()
         self.elapsed += dt
+        self.level = level_for_time(self.elapsed)
+        self.spawner.level = self.level
         self.ship.update(direction, dt)
         if fire:
             bullet = self.ship.shoot()
@@ -107,6 +159,13 @@ class Game:
         for bullet in self.bullets:
             bullet.update(dt)
         self.bullets = [b for b in self.bullets if not b.is_off_screen]
+
+    def update_asteroids(self, dt: float) -> None:
+        """Создаёт новые астероиды, двигает их и убирает улетевшие."""
+        self.asteroids.extend(self.spawner.update(dt))
+        for asteroid in self.asteroids:
+            asteroid.update(dt)
+        self.asteroids = [a for a in self.asteroids if not a.is_off_screen]
 
     def check_hits(self) -> None:
         """Проверяет попадания пуль: начисляет очки и раскалывает астероиды."""
@@ -124,13 +183,6 @@ class Game:
         self.score += points_for(asteroid.size, self.config.score_multiplier)
         self.destroyed += 1
 
-    def update_asteroids(self, dt: float) -> None:
-        """Создаёт новые астероиды, двигает их и убирает улетевшие."""
-        self.asteroids.extend(self.spawner.update(dt))
-        for asteroid in self.asteroids:
-            asteroid.update(dt)
-        self.asteroids = [a for a in self.asteroids if not a.is_off_screen]
-
     def check_collisions(self) -> None:
         """Отнимает жизнь, если астероид задел корабль."""
         asteroid = find_collision(self.ship, self.asteroids)
@@ -139,8 +191,11 @@ class Game:
         self.asteroids.remove(asteroid)
         self.lives -= 1
         if self.lives <= 0:
-            self.game_over = True
-            self.running = False
+            self.end_game()
+
+    def end_game(self) -> None:
+        """Переводит игру в состояние «конец игры»."""
+        self.state = GAME_OVER
 
     # --- отрисовка --------------------------------------------------------
 
@@ -173,9 +228,9 @@ class Game:
                                (int(bullet.x), int(bullet.y)), bullet.radius)
 
     def draw_hud(self) -> None:
-        """Выводит имя игрока, сложность, очки и оставшиеся жизни."""
+        """Выводит имя игрока, сложность, уровень, очки и жизни."""
         text = (f"{self.config.player}  |  {self.config.difficulty.upper()}"
-                f"  |  SCORE {self.score}")
+                f"  |  LEVEL {self.level}  |  SCORE {self.score}")
         surface = self.font.render(text, True, COLOR_TEXT)
         self.screen.blit(surface, (16, 12))
         # Жизни — маленькие кораблики в правом верхнем углу.
@@ -184,19 +239,46 @@ class Game:
             pygame.draw.polygon(self.screen, COLOR_SHIP,
                                 [(x + 18, 22), (x, 12), (x + 4, 22), (x, 32)])
 
+    def draw_centered(self, text: str, font, color, y: int) -> None:
+        """Выводит строку по центру экрана на высоте ``y``."""
+        surface = font.render(text, True, color)
+        self.screen.blit(surface, surface.get_rect(center=(SCREEN_WIDTH // 2, y)))
+
+    def draw_overlay(self, title: str, lines: list) -> None:
+        """Затемняет экран и выводит заголовок и строки под ним."""
+        shade = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        shade.fill(COLOR_OVERLAY)
+        self.screen.blit(shade, (0, 0))
+        y = SCREEN_HEIGHT // 2 - 60
+        self.draw_centered(title, self.big_font, COLOR_TITLE, y)
+        for i, line in enumerate(lines):
+            self.draw_centered(line, self.font, COLOR_TEXT, y + 70 + i * 34)
+
+    def game_over_lines(self) -> list:
+        """Строки итогов на экране конца игры."""
+        return [
+            f"SCORE {self.score}   |   ASTEROIDS {self.destroyed}   |   LEVEL {self.level}",
+            "R - play again     ESC - exit",
+        ]
+
     def draw(self) -> None:
         """Рисует кадр целиком."""
         self.screen.fill(COLOR_BACKGROUND)
         self.draw_asteroids()
         self.draw_bullets()
-        self.draw_ship()
+        if not self.game_over:
+            self.draw_ship()
         self.draw_hud()
+        if self.paused:
+            self.draw_overlay("PAUSE", ["P - continue     ESC - exit"])
+        elif self.game_over:
+            self.draw_overlay("GAME OVER", self.game_over_lines())
         pygame.display.flip()
 
     # --- цикл -------------------------------------------------------------
 
     def run(self) -> None:
-        """Запускает игровой цикл до закрытия окна или конца жизней."""
+        """Запускает игровой цикл до закрытия окна."""
         while self.running:
             dt = self.clock.tick(FPS) / 1000
             self.handle_events()

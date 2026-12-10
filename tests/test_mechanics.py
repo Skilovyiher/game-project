@@ -8,10 +8,14 @@ from game.mechanics import (
     circle_intersects_rect,
     circles_collide,
     find_collision,
+    level_for_time,
     points_for,
     ship_hitbox,
     ship_hits_asteroid,
+    spawn_factor,
+    speed_factor,
 )
+from game.config import MAX_LEVEL
 from game.player import Ship
 
 
@@ -72,6 +76,19 @@ class TestBulletsAndPoints(unittest.TestCase):
         self.assertEqual(points_for("large", 1.0), 20)
         self.assertEqual(points_for("small", 1.5), 150)
         self.assertGreater(points_for("small", 1.0), points_for("large", 1.0))
+
+class TestLevels(unittest.TestCase):
+    def test_level_for_time(self):
+        self.assertEqual(level_for_time(0), 1)
+        self.assertEqual(level_for_time(29.9), 1)
+        self.assertEqual(level_for_time(30), 2)
+        self.assertEqual(level_for_time(10_000), MAX_LEVEL)
+
+    def test_factors_grow(self):
+        self.assertEqual(spawn_factor(1), 1)
+        self.assertEqual(speed_factor(1), 1)
+        self.assertGreater(spawn_factor(5), spawn_factor(2))
+        self.assertGreater(speed_factor(5), speed_factor(2))
 
 
 if __name__ == "__main__":
