@@ -70,6 +70,16 @@ python main.py --player Alex --difficulty hard
 python -m unittest discover -s tests -t .
 ```
 
+## Документация
+
+HTML-документация собирается через Sphinx из docstring'ов модулей:
+
+```bash
+sphinx-build -b html docs docs/_build/html
+```
+
+Готовая документация открывается из файла `docs/_build/html/index.html`. На Windows можно запустить `make.bat` из папки `docs`.
+
 ## Структура
 
 ```
@@ -87,5 +97,6 @@ game-project/
 │   ├── starfield.py # звёздный фон
 │   └── game.py      # окно pygame и игровой цикл
 ├── tests/           # тесты unittest
+├── docs/            # документация Sphinx
 └── results/         # результаты игр в JSON
 ```
