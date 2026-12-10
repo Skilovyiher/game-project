@@ -32,6 +32,7 @@ class GameResult:
     :param level: до какого уровня дошёл игрок.
     :param asteroids_destroyed: сколько астероидов сбито.
     :param duration: длительность игры в секундах.
+    :param bonuses_collected: сколько бонусов подобрано.
     :param date: дата и время окончания игры.
     """
 
@@ -45,6 +46,7 @@ class GameResult:
     level: int
     asteroids_destroyed: int
     duration: float
+    bonuses_collected: int = 0
     date: str = field(default_factory=_now)
 
     def to_dict(self) -> dict:

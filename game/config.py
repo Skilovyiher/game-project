@@ -35,6 +35,9 @@ COLOR_ASTEROID_FILL = (40, 22, 30)
 COLOR_BULLET = (255, 255, 120)
 COLOR_TITLE = (255, 90, 200)
 COLOR_OVERLAY = (0, 0, 0, 160)
+COLOR_SHIELD = (90, 160, 255)
+COLOR_LIFE = (120, 255, 140)
+COLOR_STAR = (230, 230, 255)
 
 #: Параметры корабля игрока.
 SHIP_WIDTH = 48
@@ -74,6 +77,22 @@ ASTEROID_SPLITS_INTO = {"large": "medium", "medium": "small", "small": None}
 ASTEROID_POINTS = {"large": 20, "medium": 50, "small": 100}
 #: Максимальная вертикальная скорость дрейфа астероида (пикс./с).
 ASTEROID_MAX_DRIFT = 40.0
+
+#: Бонусы: как часто появляются (с), скорость (пикс./с), радиус.
+POWERUP_INTERVAL = 12.0
+POWERUP_SPEED = 150.0
+POWERUP_RADIUS = 12
+#: Виды бонусов и их вероятность: щит и лишняя жизнь.
+POWERUP_WEIGHTS = {"shield": 0.65, "life": 0.35}
+#: Сколько секунд держится щит.
+SHIELD_DURATION = 6.0
+
+#: Звёздный фон: слои (скорость в пикс./с, количество звёзд, размер).
+STAR_LAYERS = [
+    {"speed": 20.0, "count": 60, "size": 1},
+    {"speed": 60.0, "count": 35, "size": 2},
+    {"speed": 140.0, "count": 15, "size": 3},
+]
 
 #: Через сколько секунд игры повышается уровень.
 LEVEL_DURATION = 30.0

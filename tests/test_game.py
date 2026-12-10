@@ -14,7 +14,8 @@ import random
 import tempfile
 
 from game.asteroid import Asteroid
-from game.config import GameConfig
+from game.config import MAX_LIVES, GameConfig
+from game.powerup import LIFE, SHIELD, PowerUp
 from game.results import load_results
 
 
@@ -166,6 +167,31 @@ class TestGame(unittest.TestCase):
         self.game.reset()
         self.game.end_game()
         self.assertEqual([r["attempt"] for r in load_results(self.results)], [1, 2])
+
+    def test_life_bonus(self):
+        self.game.powerups.append(PowerUp(*self.game.ship.center, LIFE))
+        self.game.update(1 / 60, direction=0)
+        self.assertEqual(self.game.lives, 3)
+        self.assertEqual(self.game.bonuses, 1)
+
+    def test_lives_capped(self):
+        self.game.lives = MAX_LIVES
+        self.game.collect(PowerUp(0, 0, LIFE))
+        self.assertEqual(self.game.lives, MAX_LIVES)
+
+    def test_shield_bonus_saves_life(self):
+        self.game.powerups.append(PowerUp(*self.game.ship.center, SHIELD))
+        self.game.update(1 / 60, direction=0)
+        self.assertTrue(self.game.ship.has_shield)
+        self.put_asteroid_on_ship()
+        self.game.update(1 / 60, direction=0)
+        self.assertEqual(self.game.lives, 2)
+        self.game.draw()
+
+    def test_bonuses_saved_in_result(self):
+        self.game.collect(PowerUp(0, 0, SHIELD))
+        self.game.end_game()
+        self.assertEqual(load_results(self.results)[0]["bonuses_collected"], 1)
 
 
 if __name__ == "__main__":

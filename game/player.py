@@ -16,6 +16,7 @@ from game.config import (
     SHIP_MAX_SPEED,
     SHIP_WIDTH,
     SHIP_X,
+    SHIELD_DURATION,
 )
 
 
@@ -56,6 +57,17 @@ class Ship:
         self.invulnerable_time = 0.0
         #: Сколько секунд осталось до следующего выстрела.
         self.shoot_cooldown = 0.0
+        #: Сколько секунд ещё действует щит.
+        self.shield_time = 0.0
+
+    @property
+    def has_shield(self) -> bool:
+        """``True``, пока действует щит."""
+        return self.shield_time > 0
+
+    def activate_shield(self, duration: float = SHIELD_DURATION) -> None:
+        """Включает щит (или продлевает его до ``duration`` секунд)."""
+        self.shield_time = max(self.shield_time, duration)
 
     @property
     def can_shoot(self) -> bool:
@@ -81,12 +93,17 @@ class Ship:
     def take_hit(self) -> bool:
         """Обрабатывает удар астероида.
 
-        :return: ``True``, если удар засчитан; ``False``, если корабль
-            был неуязвим.
+        Щит поглощает удар и исчезает, жизнь при этом не теряется.
+
+        :return: ``True``, если удар засчитан (нужно отнять жизнь);
+            ``False``, если корабль был неуязвим или его спас щит.
         """
         if self.is_invulnerable:
             return False
         self.invulnerable_time = SHIP_INVULNERABILITY
+        if self.has_shield:
+            self.shield_time = 0.0
+            return False
         return True
 
     @property
@@ -112,6 +129,8 @@ class Ship:
         """
         if self.invulnerable_time > 0:
             self.invulnerable_time = max(0.0, self.invulnerable_time - dt)
+        if self.shield_time > 0:
+            self.shield_time = max(0.0, self.shield_time - dt)
         if self.shoot_cooldown > 0:
             self.shoot_cooldown = max(0.0, self.shoot_cooldown - dt)
         if direction:

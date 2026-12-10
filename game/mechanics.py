@@ -88,3 +88,8 @@ def spawn_factor(level: int) -> float:
 def speed_factor(level: int) -> float:
     """Во сколько раз быстрее летят астероиды на этом уровне."""
     return 1 + LEVEL_SPEED_BONUS * (level - 1)
+
+
+def ship_touches_powerup(ship, powerup) -> bool:
+    """Подобрал ли корабль бонус (берётся полный прямоугольник корабля)."""
+    return circle_intersects_rect(powerup.x, powerup.y, powerup.radius, ship.rect)

@@ -11,20 +11,32 @@ from game.config import (
     COLOR_BACKGROUND,
     COLOR_BULLET,
     COLOR_FLAME,
+    COLOR_LIFE,
     COLOR_OVERLAY,
+    COLOR_SHIELD,
     COLOR_SHIP,
     COLOR_SHIP_CORE,
+    COLOR_STAR,
     COLOR_TEXT,
     COLOR_TITLE,
     FONT_NAMES,
     FPS,
+    MAX_LIVES,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
     TITLE,
     GameConfig,
 )
-from game.mechanics import bullet_hits_asteroid, find_collision, level_for_time, points_for
+from game.mechanics import (
+    bullet_hits_asteroid,
+    find_collision,
+    level_for_time,
+    points_for,
+    ship_touches_powerup,
+)
 from game.player import Ship, direction_from_keys
+from game.powerup import LIFE, SHIELD, PowerUpSpawner
+from game.starfield import Starfield
 from game.results import GameResult, best_score, load_results, save_result
 
 #: Состояния игры.
@@ -54,6 +66,7 @@ class Game:
         self.font = pygame.font.SysFont(FONT_NAMES, 22)
         self.big_font = pygame.font.SysFont(FONT_NAMES, 64, bold=True)
         self.running = True
+        self.starfield = Starfield(self.rng)
         #: Номер попытки (игры) с момента запуска программы.
         self.attempt = 0
         self.reset()
@@ -65,6 +78,10 @@ class Game:
         self.spawner = AsteroidSpawner(self.config, self.rng)
         self.asteroids = []
         self.bullets = []
+        self.powerup_spawner = PowerUpSpawner(self.rng)
+        self.powerups = []
+        #: Сколько бонусов подобрано за игру.
+        self.bonuses = 0
         self.lives = self.config.lives
         self.score = 0
         #: Сколько астероидов сбито за игру.
@@ -146,6 +163,8 @@ class Game:
             с клавиатуры.
         :param fire: стрелять ли; если ``None``, читается с клавиатуры.
         """
+        if self.state == GAME_OVER:
+            self.starfield.update(dt)  # фон продолжает лететь за экраном итогов
         if self.state != PLAYING:
             return
         if direction is None:
@@ -153,6 +172,7 @@ class Game:
         if fire is None:
             fire = self.read_fire()
         self.elapsed += dt
+        self.starfield.update(dt)
         self.level = level_for_time(self.elapsed)
         self.spawner.level = self.level
         self.ship.update(direction, dt)
@@ -162,7 +182,9 @@ class Game:
                 self.bullets.append(bullet)
         self.update_bullets(dt)
         self.update_asteroids(dt)
+        self.update_powerups(dt)
         self.check_hits()
+        self.check_powerups()
         self.check_collisions()
 
     def update_bullets(self, dt: float) -> None:
@@ -177,6 +199,28 @@ class Game:
         for asteroid in self.asteroids:
             asteroid.update(dt)
         self.asteroids = [a for a in self.asteroids if not a.is_off_screen]
+
+    def update_powerups(self, dt: float) -> None:
+        """Выпускает новые бонусы, двигает их и убирает улетевшие."""
+        self.powerups.extend(self.powerup_spawner.update(dt))
+        for powerup in self.powerups:
+            powerup.update(dt)
+        self.powerups = [p for p in self.powerups if not p.is_off_screen]
+
+    def check_powerups(self) -> None:
+        """Подбирает бонусы, которых коснулся корабль."""
+        for powerup in list(self.powerups):
+            if ship_touches_powerup(self.ship, powerup):
+                self.powerups.remove(powerup)
+                self.collect(powerup)
+
+    def collect(self, powerup) -> None:
+        """Применяет бонус: щит или лишняя жизнь (не больше максимума)."""
+        if powerup.kind == SHIELD:
+            self.ship.activate_shield()
+        elif powerup.kind == LIFE:
+            self.lives = min(MAX_LIVES, self.lives + 1)
+        self.bonuses += 1
 
     def check_hits(self) -> None:
         """Проверяет попадания пуль: начисляет очки и раскалывает астероиды."""
@@ -224,6 +268,7 @@ class Game:
             level=self.level,
             asteroids_destroyed=self.destroyed,
             duration=self.elapsed,
+            bonuses_collected=self.bonuses,
         )
 
     def save_session(self) -> None:
@@ -242,8 +287,28 @@ class Game:
 
     # --- отрисовка --------------------------------------------------------
 
+    def draw_stars(self) -> None:
+        """Рисует звёздный фон."""
+        for star in self.starfield.stars:
+            pygame.draw.rect(self.screen, COLOR_STAR,
+                             (int(star.x), int(star.y), star.size, star.size))
+
+    def draw_powerups(self) -> None:
+        """Рисует бонусы: пульсирующие кружки с буквой S (щит) или + (жизнь)."""
+        for powerup in self.powerups:
+            color = COLOR_SHIELD if powerup.kind == SHIELD else COLOR_LIFE
+            pulse = 2 if int(powerup.age * 4) % 2 else 0
+            center = (int(powerup.x), int(powerup.y))
+            pygame.draw.circle(self.screen, color, center, powerup.radius + pulse, 2)
+            label = self.font.render("S" if powerup.kind == SHIELD else "+", True, color)
+            self.screen.blit(label, label.get_rect(center=center))
+
     def draw_ship(self) -> None:
-        """Рисует корабль и пламя двигателя (мигает, пока неуязвим)."""
+        """Рисует щит, корабль и пламя двигателя (мигает, пока неуязвим)."""
+        if self.ship.has_shield:
+            cx, cy = self.ship.center
+            pygame.draw.circle(self.screen, COLOR_SHIELD, (int(cx), int(cy)),
+                               self.ship.width // 2 + 10, 2)
         if self.ship.is_invulnerable and int(self.ship.invulnerable_time * 10) % 2:
             return
         x, y, w, h = self.ship.rect
@@ -311,6 +376,8 @@ class Game:
     def draw(self) -> None:
         """Рисует кадр целиком."""
         self.screen.fill(COLOR_BACKGROUND)
+        self.draw_stars()
+        self.draw_powerups()
         self.draw_asteroids()
         self.draw_bullets()
         if not self.game_over:

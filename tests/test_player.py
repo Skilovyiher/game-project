@@ -91,6 +91,17 @@ class TestShip(unittest.TestCase):
             self.ship.update(0, FRAME)
         self.assertIsNotNone(self.ship.shoot())
 
+    def test_shield_absorbs_hit(self):
+        self.ship.activate_shield()
+        self.assertFalse(self.ship.take_hit())
+        self.assertFalse(self.ship.has_shield)
+
+    def test_shield_expires(self):
+        self.ship.activate_shield(1.0)
+        for _ in range(61):
+            self.ship.update(0, FRAME)
+        self.assertFalse(self.ship.has_shield)
+
 
 if __name__ == "__main__":
     unittest.main()

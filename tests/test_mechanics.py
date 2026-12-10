@@ -12,10 +12,12 @@ from game.mechanics import (
     points_for,
     ship_hitbox,
     ship_hits_asteroid,
+    ship_touches_powerup,
     spawn_factor,
     speed_factor,
 )
 from game.config import MAX_LEVEL
+from game.powerup import PowerUp
 from game.player import Ship
 
 
@@ -89,6 +91,12 @@ class TestLevels(unittest.TestCase):
         self.assertEqual(speed_factor(1), 1)
         self.assertGreater(spawn_factor(5), spawn_factor(2))
         self.assertGreater(speed_factor(5), speed_factor(2))
+
+class TestPowerUpPickup(unittest.TestCase):
+    def test_pickup(self):
+        ship = Ship(x=60, y=250, bounds_height=540)
+        self.assertTrue(ship_touches_powerup(ship, PowerUp(*ship.center, "life")))
+        self.assertFalse(ship_touches_powerup(ship, PowerUp(500, 50, "life")))
 
 
 if __name__ == "__main__":
